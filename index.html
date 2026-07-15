@@ -278,8 +278,24 @@
     background:#FFFFFF; border:0.3px solid #898989;
     display:flex; align-items:center; justify-content:center;
   }
-  .send svg{ width:64%; height:64%; stroke:#898989; fill:#FFFFFF;
-    stroke-width:.25; stroke-linecap:round; stroke-linejoin:round; }
+  .send{ cursor:pointer; -webkit-tap-highlight-color:transparent; transition:transform .15s ease; }
+  .send:active{ transform:scale(.88); }
+  .send svg{ width:66%; height:auto; display:block; fill:#ff5c8d; }
+  .send.beat svg{ animation:heartBeat .4s ease; }
+  @keyframes heartBeat{ 0%{transform:scale(1)} 30%{transform:scale(1.28)} 55%{transform:scale(.92)} 100%{transform:scale(1)} }
+  /* 爱心雨层：与区域2(flowZone)完全同位置同尺寸，超出部分裁断 */
+  .heartRain{
+    position:absolute; left:6.07%; right:8.01%; top:67.61%; height:21.52%;
+    overflow:hidden; pointer-events:none; z-index:4;
+  }
+  .heart-drop{ position:absolute; top:-20px; pointer-events:none;
+    will-change:transform,opacity; animation:heartFall linear forwards; }
+  .heart-drop svg{ display:block; }
+  @keyframes heartFall{
+    0%{ transform:translateY(0) rotate(var(--r0)); opacity:0; }
+    12%{ opacity:1; } 80%{ opacity:1; }
+    100%{ transform:translateY(var(--dist)) translateX(var(--sway)) rotate(var(--r1)); opacity:0; }
+  }
   .options{
     position:absolute; left:9%; right:9%; bottom:10.5%;
     display:flex; flex-direction:column; gap:2.2%;
@@ -1537,6 +1553,8 @@
       <div class="flowZone">
         <div class="flow" id="faFlow"></div>
       </div>
+      <!-- 爱心雨层：严格限定在区域2内，超出裁断 -->
+      <div class="heartRain" id="faHeartRain"></div>
 
       <!-- 提示 -->
       <div class="hint" id="faHint">点击回应小麦</div>
@@ -1547,8 +1565,8 @@
       <!-- 区域3：对话框 -->
       <div class="inputBar" style="z-index:3;">
         <div class="inputBox" id="faInputBox"></div>
-        <div class="send">
-          <svg viewBox="0 0 24 24"><path d="M16.85 9.13 H6.85 L10.79 13.27 L11.85 18.87 Z"/><path d="M10.79 13.27 L16.85 9.13"/></svg>
+        <div class="send" id="faSend">
+          <svg viewBox="0 0 12 10" shape-rendering="crispEdges"><rect x="2" y="0" width="2" height="1"/><rect x="8" y="0" width="2" height="1"/><rect x="1" y="1" width="4" height="1"/><rect x="7" y="1" width="4" height="1"/><rect x="0" y="2" width="12" height="1"/><rect x="0" y="3" width="12" height="1"/><rect x="0" y="4" width="12" height="1"/><rect x="1" y="5" width="10" height="1"/><rect x="2" y="6" width="8" height="1"/><rect x="3" y="7" width="6" height="1"/><rect x="4" y="8" width="4" height="1"/><rect x="5" y="9" width="2" height="1"/></svg>
         </div>
       </div>
     </div>
@@ -1947,6 +1965,48 @@
     if(phase === PHASE.CHOOSING){ hideOptions(); return; }
     showOptions();
   });
+
+  // ===== 爱心雨（点击对话框爱心按钮触发，严格限定在区域2内）=====
+  var faSendBtn   = document.getElementById('faSend');
+  var faHeartRain = document.getElementById('faHeartRain');
+  function faHeartSVG(w, color){
+    var runs = [[0,[[2,2],[8,2]]],[1,[[1,4],[7,4]]],[2,[[0,12]]],[3,[[0,12]]],[4,[[0,12]]],[5,[[1,10]]],[6,[[2,8]]],[7,[[3,6]]],[8,[[4,4]]],[9,[[5,2]]]];
+    var r='';
+    runs.forEach(function(row){ row[1].forEach(function(seg){ r+='<rect x="'+seg[0]+'" y="'+row[0]+'" width="'+seg[1]+'" height="1"/>'; }); });
+    return '<svg viewBox="0 0 12 10" width="'+w+'" height="'+(w*10/12)+'" shape-rendering="crispEdges" fill="'+color+'">'+r+'</svg>';
+  }
+  function faHeartBurst(){
+    if(!faHeartRain) return;
+    var W = faHeartRain.clientWidth, H = faHeartRain.clientHeight;
+    if(!W || !H) return;
+    var COLORS = ['#ff5c8d','#ff8fb3','#ff3d7f','#ffa5c2'];
+    var count = 5 + Math.floor(Math.random()*4);
+    for(var i=0;i<count;i++){
+      (function(i){
+        setTimeout(function(){
+          var d = document.createElement('div'); d.className='heart-drop';
+          var size = 12 + Math.random()*10;
+          var color = COLORS[Math.floor(Math.random()*COLORS.length)];
+          var dur = 1.6 + Math.random()*0.9;
+          d.style.left = (Math.random()*(W-22))+'px';
+          d.style.setProperty('--dist',(H+26)+'px');
+          d.style.setProperty('--sway',(Math.random()*36-18)+'px');
+          d.style.setProperty('--r0',(Math.random()*40-20)+'deg');
+          d.style.setProperty('--r1',(Math.random()*80-40)+'deg');
+          d.style.animationDuration = dur+'s';
+          d.innerHTML = faHeartSVG(size, color);
+          faHeartRain.appendChild(d);
+          setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, dur*1000+150);
+        }, i*95);
+      })(i);
+    }
+  }
+  if(faSendBtn){
+    faSendBtn.addEventListener('click', function(){
+      faSendBtn.classList.remove('beat'); void faSendBtn.offsetWidth; faSendBtn.classList.add('beat');
+      faHeartBurst();
+    });
+  }
 
   function showOptions(){
     var cfg = STORY[idx];
